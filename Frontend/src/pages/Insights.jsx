@@ -7,6 +7,8 @@ import {
     Wallet,
     Clock,
     ArrowRight,
+    Target,
+    BarChart3,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/axios.js';
@@ -164,6 +166,24 @@ const Insights = () => {
                     onClick={() => generate('savings_tips')}
                     generating={generating === 'savings_tips'}
                     lastGenerated={stats.latestTipsAt}
+                />
+                <ActionCard
+                    title="Transaction Analysis"
+                    description="AI-powered analysis of your recent transactions — detect patterns, anomalies, and recurring expenses."
+                    icon={BarChart3}
+                    accentGradient="from-emerald-400 to-emerald-600"
+                    accentText="text-emerald-600"
+                    onClick={() => generate('transaction_analysis')}
+                    generating={generating === 'transaction_analysis'}
+                />
+                <ActionCard
+                    title="Budget Analysis"
+                    description="Comprehensive review of all your budgets — find overspending, underused budgets, and get recommendations."
+                    icon={Target}
+                    accentGradient="from-orange-400 to-orange-600"
+                    accentText="text-orange-600"
+                    onClick={() => generate('budget_analysis')}
+                    generating={generating === 'budget_analysis'}
                 />
             </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Target, Pencil, Trash2, Sparkles, CheckCircle2, AlertTriangle, AlertOctagon } from 'lucide-react';
+import { Plus, Target, Pencil, Trash2, Sparkles, CheckCircle2, AlertTriangle, AlertOctagon, Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/axios.js';
 import { API_PATHS } from '../utils/apiPaths.js';
@@ -59,6 +59,8 @@ const Budgets = () => {
     const [editing, setEditing] = useState(null);
     const [analyses, setAnalyses] = useState({});
     const [analyzing, setAnalyzing] = useState(true);
+    const [alerts, setAlerts] = useState({});
+    const [alertLoading, setAlertLoading] = useState({});
 
     const fetchData = async () => {
         try {
@@ -97,6 +99,18 @@ const Budgets = () => {
         fetchData();
         analyzeAll();
     }, []);
+
+    const generateAlert = async (budgetId) => {
+        setAlertLoading((prev) => ({ ...prev, [budgetId]: true }));
+        try {
+            const res = await api.get(`/insights/budget-alert/${budgetId}`);
+            setAlerts((prev) => ({ ...prev, [budgetId]: res.data }));
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to generate alert');
+        } finally {
+            setAlertLoading((prev) => ({ ...prev, [budgetId]: false }));
+        }
+    };
 
     const onEdit = (b) => {
         setEditing(b);
@@ -239,6 +253,43 @@ const Budgets = () => {
                                 ) : analyzing ? (
                                     <AnalysisSkeleton />
                                 ) : null}
+
+                                <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+                                    <button
+                                        onClick={() => generateAlert(b.id)}
+                                        disabled={alertLoading[b.id]}
+                                        className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-600 hover:text-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                                    >
+                                        {alertLoading[b.id] ? (
+                                            <><Spinner size="sm" /> Generating...</>
+                                        ) : (
+                                            <><Bell size={12} /> {alerts[b.id] ? 'Refresh Alert' : 'Get AI Alert'}</>
+                                        )}
+                                    </button>
+                                </div>
+
+                                {alerts[b.id] && (() => {
+                                    const alert = alerts[b.id];
+                                    const sevStyles = {
+                                        info: 'bg-blue-50 border-blue-200 text-blue-800',
+                                        warning: 'bg-amber-50 border-amber-200 text-amber-800',
+                                        critical: 'bg-rose-50 border-rose-200 text-rose-800',
+                                    };
+                                    const sevClass = sevStyles[alert.severity] || sevStyles.info;
+                                    return (
+                                        <div className={`mt-3 p-3 rounded-xl border text-xs leading-relaxed ${sevClass}`}>
+                                            <div className="font-semibold mb-1">{alert.title}</div>
+                                            <p>{alert.message}</p>
+                                            {alert.suggestions?.length > 0 && (
+                                                <ul className="mt-2 space-y-1 list-disc pl-4">
+                                                    {alert.suggestions.map((s, i) => (
+                                                        <li key={i}>{s}</li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
                             </div>
                         );
                     })}

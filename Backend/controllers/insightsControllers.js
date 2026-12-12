@@ -135,7 +135,7 @@ export const getMonthlyInsight = async (req, res) => {
                     $1,
                     'monthly_summary',
                     DATE_TRUNC('month', CURRENT_DATE)::DATE,
-                    (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month - 1 day')::DATE,
+                    (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month' - INTERVAL '1 day')::DATE,
                     $2
                 )
                 `,
@@ -225,6 +225,25 @@ export const getBudgetAnalysis = async (req, res) => {
                 message: `${b.category}: ${currency} ${b.spent.toFixed(2)} of ${currency} ${b.limit.toFixed(2)} spent (${pct}% used).`
             };
         });
+
+        // Cache in ai_insights
+        try {
+            await pool.query(
+                `
+                INSERT INTO ai_insights (user_id, insight_type, period_start, period_end, content_json)
+                VALUES (
+                    $1,
+                    'budget_analysis',
+                    DATE_TRUNC('month', CURRENT_DATE)::DATE,
+                    (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month' - INTERVAL '1 day')::DATE,
+                    $2
+                )
+                `,
+                [userId, JSON.stringify({ ...analysis, analyses })]
+            );
+        } catch (dbErr) {
+            console.error('Failed to save budget analysis to ai_insights table:', dbErr.message);
+        }
 
         return res.status(200).json({
             ...analysis,
@@ -334,7 +353,7 @@ export const getSavingsTips = async (req, res) => {
                     $1,
                     'savings_tips',
                     DATE_TRUNC('month', CURRENT_DATE)::DATE,
-                    (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month - 1 day')::DATE,
+                    (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month' - INTERVAL '1 day')::DATE,
                     $2
                 )
                 `,
@@ -413,6 +432,25 @@ export const getTransactionAnalysis = async (req, res) => {
             transactions,
             currency
         });
+
+        // Cache in ai_insights
+        try {
+            await pool.query(
+                `
+                INSERT INTO ai_insights (user_id, insight_type, period_start, period_end, content_json)
+                VALUES (
+                    $1,
+                    'transaction_analysis',
+                    DATE_TRUNC('month', CURRENT_DATE)::DATE,
+                    (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month' - INTERVAL '1 day')::DATE,
+                    $2
+                )
+                `,
+                [userId, JSON.stringify(analysis)]
+            );
+        } catch (dbErr) {
+            console.error('Failed to save transaction analysis to ai_insights table:', dbErr.message);
+        }
 
         return res.status(200).json({
             ...analysis,
@@ -546,10 +584,17 @@ export const getInsights = async (req, res) => {
  */
 export const generateInsight = async (req, res) => {
     const { type } = req.body;
-    if (type === 'savings_tips') {
-        return getSavingsTips(req, res);
+    switch (type) {
+        case 'savings_tips':
+            return getSavingsTips(req, res);
+        case 'budget_analysis':
+            return getBudgetAnalysis(req, res);
+        case 'transaction_analysis':
+            return getTransactionAnalysis(req, res);
+        case 'monthly_summary':
+        default:
+            return getMonthlyInsight(req, res);
     }
-    return getMonthlyInsight(req, res);
 };
 
 export default {
